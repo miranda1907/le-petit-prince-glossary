@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Petit Prince glossary</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; min-height: 100vh; font: 18px/1.5 "EB Garamond", Georgia, serif; color: #17233f;
+         background: #b9cbe8 url(/static/planet.png) center / cover fixed; }
+  header { height: 45vh; display: flex; align-items: flex-end; justify-content: center;
+           background: url(/static/header.png) center top / contain no-repeat; }
+  h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.5rem); text-shadow: 0 0 12px #fff; }
+  main, footer { max-width: 760px; margin: 16px auto; padding: 20px; border-radius: 12px;
+                 background: rgb(255 253 244 / .72); backdrop-filter: blur(3px); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 6px; padding: 2px 10px; }
+  button[aria-pressed="true"] { background: #f2c744; }
+  button:disabled { opacity: .35; cursor: default; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; }
+  #list { columns: 150px; margin: 16px 0; }
+  #list button { display: block; }
+  #meaning { position: sticky; top: 0; min-height: 1.5em; margin: 12px 0 0; padding: 8px; text-align: center;
+             font-size: 1.4rem; background: #fffdf4; border-bottom: 2px solid #f2c744; }
+  #pager, footer { text-align: center; }
+  footer { font-size: 1rem; }
+</style>
+</head>
+<body>
+<header><h1>Le Petit Prince glossary</h1></header>
+<main>
+  <nav id="letters" aria-label="Letters"></nav>
+  <p id="meaning" aria-live="polite">Select a word to see its meaning.</p>
+  <div id="list"></div>
+  <div id="pager">
+    <button id="prev">Previous</button>
+    <span id="count"></span>
+    <button id="next">Next</button>
+  </div>
+</main>
+<footer>Created by Miro, 24 December 2026</footer>
+<script>
+const $ = id => document.getElementById(id);
+let letter = "a", page = 1;
+
+function button(text, onClick) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = onClick;
+  return b;
+}
+
+async function load() {
+  const res = await fetch(`/api/words?letter=${letter}&page=${page}`);
+  const data = await res.json();
+  $("list").replaceChildren(...data.words.map(w => button(w, () => translate(w))));
+  if (!data.words.length) $("list").textContent = "No words start with this letter.";
+  $("count").textContent = `Page ${data.page} of ${data.pages}`;
+  $("prev").disabled = data.page === 1;
+  $("next").disabled = data.page === data.pages;
+  for (const b of $("letters").children) b.ariaPressed = b.textContent === letter.toUpperCase();
+}
+
+async function translate(word) {
+  $("meaning").textContent = `Translating ${word}…`;
+  const res = await fetch(`/api/translate?word=${encodeURIComponent(word)}`);
+  const data = await res.json();
+  $("meaning").textContent = res.ok ? `${data.word}: ${data.meaning}` : data.detail;
+}
+
+for (const l of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+  $("letters").append(button(l, () => { letter = l.toLowerCase(); page = 1; load(); }));
+$("prev").onclick = () => { page--; load(); };
+$("next").onclick = () => { page++; load(); };
+load();
+</script>
+</body>
+</html>
